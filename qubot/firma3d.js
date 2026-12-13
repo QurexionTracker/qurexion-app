@@ -13,6 +13,13 @@ const FY = 7.6, X0 = -24.6, X1 = 21, Z0 = -10, Z1 = 10, W = X1 - X0, CX = (X0 + 
 const GOLD = 0xfbbf24, ACC = Q.QX ? '#a970ff' : '#2ee6a6'
 const QP = new URLSearchParams(location.search)
 const FIRMA_URL = QP.get('firma') || 'firma_status.json'
+// Aussehen: dunkles Terminal-Büro (graue Fliesen, Laufwege, schwarze Tische mit gebogenen Monitoren). Nur Optik.
+const LOOKS = {
+  a: { t1: '#3b3c40', t2: '#45474c', grout: 'rgba(0,0,0,.35)', lane: 0xe6cf1c, wall: 0x2b2d32, dark: 0x1b1c20, rug: 0x26272c, hemi: [0xe8edf5, 0x2a2b30, .95] },
+  b: { t1: '#0d111d', t2: '#131a2c', grout: 'rgba(0,0,0,.5)', lane: 0x7f0df2, wall: 0x141826, dark: 0x0e111b, rug: 0x10141f, hemi: [0xd8d2ff, 0x10121c, 1.05] },
+  c: { t1: '#2e3036', t2: '#373a41', grout: 'rgba(0,0,0,.35)', lane: 0x9b4dff, wall: 0x26282e, dark: 0x18191d, rug: 0x222328, hemi: [0xe6e8f2, 0x26272c, .95] } }
+const LOOK = LOOKS[QP.get('look')] || LOOKS.a
+const NOBUB = true   // keine Sprechblasen über den Köpfen
 const bhour = t => (((t + HR) % DAY) + DAY) % DAY / HR            // Berlin ≈ UTC+1 (wie in firma.py)
 const dstart = t => t - (((t % DAY) + DAY) % DAY)
 const fmtT = t => { const d = new Date(t + HR); return d.toISOString().slice(8, 10) + '.' + d.toISOString().slice(5, 7) + '.' + d.toISOString().slice(0, 4) + ', ' + d.toISOString().slice(11, 16) }
@@ -40,6 +47,11 @@ const woodT = tex(1024, 1024, (x, w, h) => {
   }
   x.fillStyle = 'rgba(40,20,8,.2)'; for (let i = 0; i < w / pw; i++) x.fillRect(i * pw + pw - 1, 0, 1, h)
 }, [W / 9, 20 / 9])
+const tileT = tex(512, 512, (x, w, h) => { const n = 4, q = w / n
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = (i + j) % 2 ? LOOK.t1 : LOOK.t2; x.fillRect(i * q, j * q, q, q)
+    x.fillStyle = 'rgba(255,255,255,.025)'; x.fillRect(i * q + 4, j * q + 4, q - 8, (q - 8) / 2) }
+  x.strokeStyle = LOOK.grout; x.lineWidth = 3; for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * q, 0); x.lineTo(i * q, h); x.stroke(); x.beginPath(); x.moveTo(0, i * q); x.lineTo(w, i * q); x.stroke() }
+}, [W / 4.8, 20 / 4.8])
 const deskT = tex(256, 256, (x, w, h) => { x.fillStyle = '#7a4a2a'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(40,20,8,.3)'; for (let k = 0; k < 30; k++) { x.beginPath(); const y = rnd() * h; x.moveTo(0, y); x.bezierCurveTo(80, y + 6, 160, y - 6, w, y + 2); x.stroke() } })
 const panelT = tex(512, 512, (x, w, h) => { x.fillStyle = '#4a2a16'; x.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? '#552f19' : '#4b2b17'; x.fillRect(i * 128 + 6, 6, 116, h - 12); x.strokeStyle = 'rgba(20,10,3,.35)'; for (let k = 0; k < 12; k++) { x.beginPath(); const xx = i * 128 + rnd() * 126; x.moveTo(xx, 0); x.lineTo(xx + rnd() * 10, h); x.stroke() } } }, [3, 1])
 const rugT = (c1, c2, c3) => tex(512, 512, (x, w, h) => {
@@ -48,23 +60,23 @@ const rugT = (c1, c2, c3) => tex(512, 512, (x, w, h) => {
   x.beginPath(); x.ellipse(w / 2, h / 2, 70, 70, 0, 0, 7); x.fill(); x.fillStyle = c2; x.beginPath(); x.ellipse(w / 2, h / 2, 40, 40, 0, 0, 7); x.fill()
 })
 const MS = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .6, metalness: 0, ...o })
-const black = MS(0x141414, { roughness: .4, metalness: .4 }), white = MS(0xd8d2c8, { roughness: .95 }), brass = MS(0xc9a14a, { roughness: .3, metalness: .85 })
-const deskM = MS(0xffffff, { map: deskT, roughness: .45 }), mahog = MS(0xffffff, { map: panelT, roughness: .55 }), leather = MS(0x5a2a16, { roughness: .42 }), leatherB = MS(0x1b1b1b, { roughness: .55 })
-const marble = MS(0xbdb5aa, { roughness: .25, metalness: .05 }), fabric = MS(0x8c8f96, { roughness: 1 })
+const black = MS(0x111214, { roughness: .4, metalness: .4 }), white = MS(LOOK.wall, { roughness: .9 }), brass = MS(0x6d6f76, { roughness: .35, metalness: .8 })
+const deskM = MS(0x141518, { roughness: .55, metalness: 0, envMapIntensity: .25 }), mahog = MS(LOOK.dark, { roughness: .6 }), leather = MS(0x1e1f23, { roughness: .5 }), leatherB = MS(0x151518, { roughness: .55 })
+const marble = MS(0x3a3c42, { roughness: .25, metalness: .1 }), fabric = MS(0x2a2c31, { roughness: 1 })
 const glassM = new THREE.MeshStandardMaterial({ color: 0xdfefff, transparent: true, opacity: .13, roughness: .03, metalness: .1, depthWrite: false })
 
 // ======================================================================== Licht der Etage (nur sichtbar, wenn Etage 2/3 gezeigt wird)
-const hemi2 = new THREE.HemisphereLight(0xfff1dc, 0x6b4a2a, .7); hemi2.position.set(0, FY + 10, 0); g2.add(hemi2)
+const hemi2 = new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], LOOK.hemi[2]); hemi2.position.set(0, FY + 10, 0); g2.add(hemi2)
 const sun2 = new THREE.DirectionalLight(0xffe2b8, 2.4); sun2.castShadow = true; sun2.shadow.mapSize.set(2048, 2048)
 Object.assign(sun2.shadow.camera, { left: -30, right: 30, top: 26, bottom: -26, near: 1, far: 110 }); sun2.shadow.bias = -.0005; sun2.shadow.normalBias = .02
 sun2.target.position.set(-2, FY, 2); g2.add(sun2, sun2.target)
 const farmSun = scene.children.find(o => o.isDirectionalLight && o !== sun2)
 const warm = []
-function lampLight(x, y, z, i = 5, d = 9) { const l = new THREE.PointLight(0xffc27a, i, d, 1.8); l.position.set(x, FY + y, z); g2.add(l); warm.push([l, i]); return l }
+function lampLight(x, y, z, i = 5, d = 9) { const l = new THREE.PointLight(0xfff0dc, i, d, 1.8); l.position.set(x, FY + y, z); g2.add(l); warm.push([l, i]); return l }
 
 // ======================================================================== Gebäude
 B(W + .6, .5, 20.6, MS(0x2a2622), CX, -.25, 0)                      // Decke der Bot-Farm = Boden der Firma
-{ const fl = flat(new THREE.Mesh(new THREE.PlaneGeometry(W, 20), MS(0xffffff, { map: woodT, roughness: .42, metalness: .04 }))); fl.rotation.x = -Math.PI / 2; fl.position.set(CX, FY + .006, 0); g2.add(fl) }
+{ const fl = flat(new THREE.Mesh(new THREE.PlaneGeometry(W, 20), MS(0xffffff, { map: tileT, roughness: .55, metalness: .05 }))); fl.rotation.x = -Math.PI / 2; fl.position.set(CX, FY + .006, 0); g2.add(fl) }
 // Fensterfront hinten (Skyline, Sonne fällt durch die Streben)
 const WX1 = 11
 B(WX1 - X0, .42, .32, white, (X0 + WX1) / 2, .21, Z0)
@@ -105,7 +117,7 @@ function drawWindows(h) {
   // Licht im Raum folgt der Tageszeit
   const a = Math.max(-1, Math.min(1, (h - 12.5) / 6))
   sun2.position.set(-4 + a * 22, FY + 21, -32); sun2.intensity = day && !dusk ? 1.9 : dusk ? 1.1 : 0
-  sun2.color.set(dusk ? 0xffa060 : 0xffe4bf); hemi2.intensity = day && !dusk ? .6 : dusk ? .55 : .42
+  sun2.color.set(dusk ? 0xffc08a : 0xf2f4ff); hemi2.intensity = LOOK.hemi[2] * (day && !dusk ? 1 : dusk ? .92 : .8)
   for (const [l, i] of warm) l.intensity = day && !dusk ? i * .45 : i
 }
 
@@ -114,8 +126,40 @@ const TEAMS = ['trend', 'ausbruch', 'gegen', 'struktur', 'intraday']
 const TEAMC = { trend: 0x38bdf8, ausbruch: 0xff8a5c, gegen: 0xa78bfa, struktur: 0x2dd4bf, intraday: 0xf472b6 }
 const TEAMN = { trend: 'Trend', ausbruch: 'Ausbruch', gegen: 'Gegenbewegung', struktur: 'Struktur & Liquidität', intraday: 'Daytrading' }
 const hex = c => '#' + new THREE.Color(c).getHexString()
-function rug(x, z, w, d, map, col = 0xffffff) { const m = flat(new THREE.Mesh(new THREE.PlaneGeometry(w, d), MS(col, { map, roughness: 1 }))); m.rotation.x = -Math.PI / 2; m.position.set(x, FY + .015, z); g2.add(m); return m }
+function rug(x, z, w, d, map, col = 0xffffff) { map = null; col = LOOK.rug; const m = flat(new THREE.Mesh(new THREE.PlaneGeometry(w, d), MS(col, { map, roughness: 1 }))); m.rotation.x = -Math.PI / 2; m.position.set(x, FY + .015, z); g2.add(m); return m }
+const laneM = new THREE.MeshStandardMaterial({ color: LOOK.lane, emissive: LOOK.lane, emissiveIntensity: .35, roughness: .6 })
+function lane(x0, z0, x1, z1, wd = .07) { const len = Math.hypot(x1 - x0, z1 - z0), m = new THREE.Mesh(new THREE.PlaneGeometry(len, wd), laneM); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(-(z1 - z0), x1 - x0); m.position.set((x0 + x1) / 2, FY + .012, (z0 + z1) / 2); m.receiveShadow = true; g2.add(m); return m }
+function laneRect(x, z, w, d) { lane(x - w / 2, z - d / 2, x + w / 2, z - d / 2); lane(x - w / 2, z + d / 2, x + w / 2, z + d / 2); lane(x - w / 2, z - d / 2, x - w / 2, z + d / 2); lane(x + w / 2, z - d / 2, x + w / 2, z + d / 2) }
+lane(X0 + .4, -2.15, 3.0, -2.15, .1); lane(X0 + .4, 4.75, X1 - .4, 4.75, .1); lane(3.0, -2.15, 3.0, 4.75, .1); lane(11, -3.4, 11, 4.75, .1)
+const bezelM = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: .35, metalness: .3, side: THREE.DoubleSide })
+function chartTex(cw, ch, seed) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d'); let r = seed * 7919 % 233280; const rr = () => (r = (r * 9301 + 49297) % 233280) / 233280
+  x.fillStyle = '#05070b'; x.fillRect(0, 0, cw, ch); const n = 3, pw = cw / n
+  for (let k = 0; k < n; k++) { const ox = k * pw; x.fillStyle = '#0a0f17'; x.fillRect(ox + 4, 4, pw - 8, ch - 8); x.strokeStyle = 'rgba(120,140,170,.12)'; for (let g = 1; g < 5; g++) { x.beginPath(); x.moveTo(ox + 4, g * ch / 5); x.lineTo(ox + pw - 4, g * ch / 5); x.stroke() }
+    if (k === 1 && rr() < .6) { for (let i = 0; i < 16; i++) for (let j = 0; j < 6; j++) { const v = rr(); x.fillStyle = v > .5 ? `rgba(34,211,154,${.25 + v * .6})` : `rgba(255,93,108,${.25 + (1 - v) * .6})`; x.fillRect(ox + 10 + j * (pw - 20) / 6, 14 + i * (ch - 28) / 16, (pw - 20) / 6 - 3, (ch - 28) / 16 - 3) } continue }
+    let c0 = ch * (.3 + rr() * .4); for (let i = 0; i < 26; i++) { const nn = Math.max(14, Math.min(ch - 14, c0 + (rr() - .5) * ch * .12)); x.fillStyle = nn < c0 ? '#22d39a' : '#ff5d6c'; x.fillRect(ox + 10 + i * (pw - 20) / 26, Math.min(c0, nn), (pw - 20) / 26 - 2, Math.abs(nn - c0) + 2); c0 = nn }
+    x.strokeStyle = '#e6cf1c'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i < 40; i++) { const yy = ch * (.45 + .2 * Math.sin(i * .35 + seed + k)); i ? x.lineTo(ox + 10 + i * (pw - 20) / 39, yy) : x.moveTo(ox + 10, yy) } x.stroke() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t, x } }
+function arcScreen(g, tx, r, y, h, L, cz) {   // gebogenes Bildschirmband, Betrachter sitzt bei lokal +z
+  tx.t.wrapS = THREE.RepeatWrapping; tx.t.repeat.x = -1; tx.t.offset.x = 1
+  const sc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true, Math.PI - L / 2, L), new THREE.MeshBasicMaterial({ map: tx.t, side: THREE.BackSide, toneMapped: false })); sc.position.set(0, y, cz); g.add(sc)
+  const bz = new THREE.Mesh(new THREE.CylinderGeometry(r + .018, r + .018, h + .045, 24, 1, true, Math.PI - L / 2 - .02, L + .04), bezelM); bz.position.set(0, y, cz); bz.castShadow = true; g.add(bz)
+  for (const a of [-L / 6, L / 6]) { const th = Math.PI + a, sp = box(.018, h + .03, .03, bezelM, Math.sin(th) * (r - .005), y, cz + Math.cos(th) * (r - .005), g); sp.rotation.y = th }
+  return sc }
+let deskSeed = 1
 function deskUnit(x, z, ry, col) {
+  if (true) {
+    const g = new THREE.Group(); g.position.set(x, FY, z); g.rotation.y = ry; g2.add(g)
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, .06, 40, 1, false, Math.PI - .78, 1.56), deskM); top.position.set(0, .9, .55); top.castShadow = true; top.receiveShadow = true; g.add(top)
+    box(1.56, .06, .5, deskM, 0, .9, -.12, g)
+    box(1.5, .84, .04, MS(0x0c0c0e, { roughness: .5 }), 0, .45, -.36, g)
+    for (const sx of [-.74, .74]) box(.05, .86, .5, MS(0x0c0c0e, { roughness: .5 }), sx, .45, -.12, g)
+    const lo = (() => { const c = document.createElement('canvas'); c.width = 600; c.height = 190; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t, x: c.getContext('2d') } })()
+    const scr = arcScreen(g, lo, .92, 1.27, .34, 1.45, .52); const hi = chartTex(600, 180, deskSeed++); arcScreen(g, hi, .92, 1.66, .33, 1.45, .52)
+    box(.06, .62, .06, bezelM, 0, 1.25, -.43, g); box(.34, .02, .14, bezelM, 0, .935, -.36, g)
+    box(.48, .02, .15, MS(0x1c1d21), 0, .935, .14, g); box(.07, .02, .1, MS(0x1c1d21), .34, .935, .17, g)
+    cyl(.04, .035, .1, MS(0xf2f2f2, { roughness: .8 }), .55, .98, .12, g, 10); cyl(.025, .025, .006, MS(col), .55, .935, .3, g, 10)
+    return { g, scr: { x: lo.x, t: lo.t, m: scr } }
+  }
   const g = new THREE.Group(); g.position.set(x, FY, z); g.rotation.y = ry; g2.add(g)
   box(1.52, .05, .9, deskM, 0, .9, 0, g)
   for (const sx of [-.72, .72]) { box(.05, .88, .05, black, sx, .44, -.38, g); box(.05, .88, .05, black, sx, .44, .38, g) }
@@ -197,7 +241,7 @@ const BENCH = { trend: [-18.1, -5.6], ausbruch: [-10.7, -5.6], gegen: [-3.3, -5.
 const boards = {}
 for (const k of TEAMS) {
   const [bx, bz] = BENCH[k]
-  rug(bx, bz, 5.6, 4.3, null, new THREE.Color(TEAMC[k]).lerp(new THREE.Color(0x2a2520), .82).getHex())
+  laneRect(bx, bz, 5.9, 4.6)
   B(.05, 1.5, .05, black, bx + 2.85, .75, bz - 1.05); B(.05, 1.5, .05, black, bx + 2.85, .75, bz + 1.05)
   B(.04, 1.45, 2.24, white, bx + 2.84, 1.82, bz)
   const P = CP(900, 560, 2.2, 1.37); P.m.rotation.y = Math.PI / 2; P.m.position.set(bx + 2.87, FY + 1.82, bz); boards[k] = P
@@ -459,7 +503,7 @@ html.f2 .views2{display:flex}.views2{position:absolute;top:12px;right:12px;displ
 .pn{position:absolute;transform:translate(-50%,-100%);background:rgba(12,10,8,.8);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:2px 7px;font-size:10.5px;white-space:nowrap;line-height:1.25;display:flex;align-items:center;gap:5px;pointer-events:auto;cursor:pointer}
 .pn i{width:7px;height:7px;border-radius:50%;display:inline-block}.pn.sel{border-color:${ACC};color:#fff}.pn.ceo{border-color:#c9a14a;color:#f3dca0}.pn.stab{border-color:#8a7a4a}
 .pb{position:absolute;transform:translate(-50%,-100%);background:#f6f1e7;color:#1a1410;border-radius:10px;padding:5px 10px;font-size:11.5px;font-weight:600;max-width:280px;white-space:normal;line-height:1.3;opacity:0;transition:opacity .25s;box-shadow:0 6px 18px rgba(0,0,0,.4)}
-.pb.on{opacity:1}.pb.gold{background:#e8c878}.pb.mint{background:#bff5e2}
+.pb.on{opacity:1}${NOBUB ? '.pb{display:none!important}' : ''}.pb.gold{background:#e8c878}.pb.mint{background:#bff5e2}
 .pb:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:inherit}
 .tchip{position:absolute;transform:translate(-50%,-50%);padding:3px 10px;border-radius:999px;border:1.5px solid var(--c);background:rgba(12,10,8,.82);font-size:11px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
 .prow{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
@@ -504,7 +548,7 @@ function setFloor(f) {
   g2.visible = f !== 1; lift.visible = f !== 1; LBL.style.display = f === 1 ? 'none' : ''; OYT = f === 3 ? 8 : 0
   if (farmSun) { farmSun.castShadow = f !== 2; farmSun.intensity = f === 2 ? .25 : 1 }
   if (Q.bloom) { Q.bloom.strength = f === 2 ? .22 : .6; Q.bloom.threshold = f === 2 ? 1.1 : .96 }
-  for (const c of scene.children) if (c !== g2 && c !== lift && !c.isLight && !c.isCamera) { if (c.userData.v0 === undefined) c.userData.v0 = c.visible; c.visible = f === 2 ? false : c.userData.v0 }
+  for (const c of scene.children) if (c !== g2 && c !== lift && !c.isLight && !c.isCamera && !c.userData.keep) { if (c.userData.v0 === undefined) c.userData.v0 = c.visible; c.visible = f === 2 ? false : c.userData.v0 }
   if (f === 1) Q.goal(new THREE.Vector3(-1.8, 0, 0), 1)
   else if (f === 2) Q.goal(new THREE.Vector3(-2, FY, 0), 1.15)
   else Q.goal(new THREE.Vector3(-1, 7.5, 0), .62)
@@ -653,16 +697,16 @@ function drawFirmScreens(T) {
   x = meetScr.x; x.fillStyle = '#0a0f1a'; x.fillRect(0, 0, 800, 400); x.fillStyle = '#e8eef8'; x.font = '800 34px Sora, sans-serif'; x.fillText('Unser Prüfstand', 30, 56); x.font = '500 23px Sora, sans-serif'; x.fillStyle = '#c7d2e3'
   ;[`Wir forschen nur mit Kursen bis vor ${F.regeln.holdout} Tagen.`, `Die letzten ${F.regeln.holdout} Tage prüft nur ${cf}.`, 'Nur die 4 Strategien unseres Bots.', 'Nachbarwerte müssen auch tragen.', 'Erst Probelauf ohne Geld, dann Handel.'].forEach((t, i) => x.fillText('• ' + t, 30, 116 + i * 52)); meetScr.t.needsUpdate = true
   // Archiv-Tafel
-  x = archBoard.x; x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 900, 560); x.fillStyle = '#7a1d1d'; x.fillRect(0, 0, 900, 12); x.fillStyle = '#1a1410'; x.font = '800 40px Georgia, serif'; x.fillText('Firmenarchiv – was trägt?', 30, 70)
-  const tests = H[2].reduce((s, v) => s + v[2], 0); x.fillStyle = '#5b5248'; x.font = '500 22px Sora, sans-serif'; x.fillText(`${tests.toLocaleString('de-DE')} getestete Ideen · Ø R je Trade in der eigenen Prüfung`, 30, 108)
+  x = archBoard.x; x.fillStyle = '#0b0f17'; x.fillRect(0, 0, 900, 560); x.fillStyle = '#7a1d1d'; x.fillRect(0, 0, 900, 12); x.fillStyle = '#e8eef8'; x.font = '800 40px Georgia, serif'; x.fillText('Firmenarchiv – was trägt?', 30, 70)
+  const tests = H[2].reduce((s, v) => s + v[2], 0); x.fillStyle = '#8492a8'; x.font = '500 22px Sora, sans-serif'; x.fillText(`${tests.toLocaleString('de-DE')} getestete Ideen · Ø R je Trade in der eigenen Prüfung`, 30, 108)
   const fam = Object.values(F.firma.fam).filter(f => f.tests > 0).sort((a, b) => b.avg - a.avg).slice(0, 8)
-  fam.forEach((f, i) => { const y = 150 + i * 48; x.fillStyle = '#1a1410'; x.font = '600 24px Sora, sans-serif'; x.fillText(f.name, 30, y + 20); const v = f.avg, bw = Math.min(250, Math.abs(v) * 2500); x.fillStyle = v >= 0 ? '#22a37a' : '#c0392b'; x.fillRect(v >= 0 ? 600 : 600 - bw, y + 2, bw, 24); x.fillStyle = '#5b5248'; x.font = '500 19px Sora, sans-serif'; x.fillText(`${v >= 0 ? '+' : ''}${num(v, 3)} R · ${f.tests.toLocaleString('de-DE')} Tests`, 330, y + 20) })
+  fam.forEach((f, i) => { const y = 150 + i * 48; x.fillStyle = '#e8eef8'; x.font = '600 24px Sora, sans-serif'; x.fillText(f.name, 30, y + 20); const v = f.avg, bw = Math.min(250, Math.abs(v) * 2500); x.fillStyle = v >= 0 ? '#22a37a' : '#c0392b'; x.fillRect(v >= 0 ? 600 : 600 - bw, y + 2, bw, 24); x.fillStyle = '#8492a8'; x.font = '500 19px Sora, sans-serif'; x.fillText(`${v >= 0 ? '+' : ''}${num(v, 3)} R · ${f.tests.toLocaleString('de-DE')} Tests`, 330, y + 20) })
   archBoard.t.needsUpdate = true
   // Team-Tafeln
-  for (const [k, P] of Object.entries(boards)) { x = P.x; x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 900, 560); x.fillStyle = hex(TEAMC[k]); x.fillRect(0, 0, 900, 16)
-    x.fillStyle = '#1a1410'; x.font = '800 44px Georgia, serif'; x.fillText('Team ' + TEAMN[k], 30, 76)
+  for (const [k, P] of Object.entries(boards)) { x = P.x; x.fillStyle = '#0b0f17'; x.fillRect(0, 0, 900, 560); x.fillStyle = hex(TEAMC[k]); x.fillRect(0, 0, 900, 16)
+    x.fillStyle = '#e8eef8'; x.font = '800 44px Georgia, serif'; x.fillText('Team ' + TEAMN[k], 30, 76)
     const mem = PEOPLE.filter(p => p.team === k); let y = 128
-    for (const p of mem.slice(0, 6)) { const b = (p.best || [])[0], hv = H[2][PEOPLE.indexOf(p)] || [0]; x.fillStyle = '#1a1410'; x.font = '700 26px Sora, sans-serif'; x.fillText(first(p.name), 30, y); x.fillStyle = hv[0] >= 0 ? '#1f7a4a' : '#b03a2e'; x.fillText(money(hv[0]), 200, y); x.fillStyle = '#5b5248'; x.font = '500 20px Sora, sans-serif'
+    for (const p of mem.slice(0, 6)) { const b = (p.best || [])[0], hv = H[2][PEOPLE.indexOf(p)] || [0]; x.fillStyle = '#e8eef8'; x.font = '700 26px Sora, sans-serif'; x.fillText(first(p.name), 30, y); x.fillStyle = hv[0] >= 0 ? '#22d39a' : '#ff5d6c'; x.fillText(money(hv[0]), 200, y); x.fillStyle = '#8492a8'; x.font = '500 20px Sora, sans-serif'
       const t = b ? `${b.desc.split(' · ').slice(0, 2).join(' · ')}  (${b.val.avg >= 0 ? '+' : ''}${num(b.val.avg, 2)} R)` : 'sucht noch …'; x.fillText(t.slice(0, 40), 420, y); y += 70 }
     P.t.needsUpdate = true }
   // Lounge-TV: Stimmung je Team
@@ -842,7 +886,7 @@ Q.hooks.push(dt => {
       if (o.lk !== key) { o.lk = key; o.lbl.classList.toggle('sel', selP === o.id); o.lbl.innerHTML = `<i style="background:${o.ceo ? '#c9a14a' : o.stab ? o.stab.color : mood > .5 ? '#22d39a' : mood > .25 ? '#fbbf24' : '#ff5d6c'}"></i>${esc(first(o.p.name))}` } }
     // Sprechblasen: Ereignisse, deren Zeitpunkt gerade überschritten wurde
     if (speed <= 60) for (const e of (EVD[dd] || [])) if (e.w === o.id && e.t > o.lastT && e.t <= T2 && (speed <= 5 || e.k === 'ceo' || e.k === 'meeting' || e.k === 'fund' || e.k === 'stab')) {
-      o.bub.textContent = e.x.length > 150 ? e.x.slice(0, 147) + '…' : e.x; o.bubUntil = performance.now() + 4500 + e.x.length * 35; o.bub.className = 'pb ' + (e.k === 'ceo' || e.k === 'meeting' || e.k === 'stab' ? 'gold' : e.k === 'fund' ? 'mint' : '')
+      o.bub.textContent = e.x.length > 150 ? e.x.slice(0, 147) + '…' : e.x; o.bubUntil = NOBUB ? 0 : performance.now() + 4500 + e.x.length * 35; o.bub.className = 'pb ' + (e.k === 'ceo' || e.k === 'meeting' || e.k === 'stab' ? 'gold' : e.k === 'fund' ? 'mint' : '')
       if (e.k === 'ceo' && (e.x.includes('Prüfstand bestanden') || e.x.includes('hält auf neuen Kurs'))) bellUntil = performance.now() + 5000 }
     o.lastT = T2
     const bon = o.bubUntil > performance.now() && o.visible; o.bub.classList.toggle('on', bon); if (bon) { o.bub.style.left = sx + 'px'; o.bub.style.top = (sy - 26) + 'px' }
