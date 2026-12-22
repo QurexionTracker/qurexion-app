@@ -851,7 +851,7 @@ window.QB={
       letzte_trades:done.slice(-15).map(t=>({coin:t.sym,geschlossen:dfmt(t.x,true),seite:t.d>0?'Long':'Short',zeitrahmen:t.tf,einstieg:t.en,ausstieg:t.ex,ergebnis:t.res,gewinn_usd:+(+t.pnl).toFixed(2),r_multiple:+(+t.r).toFixed(2)})),
       andere_bots:Object.keys(D.strategies).filter(k=>k!==tm.strat).map(k=>{const S=stratSum(k);return {bot:D.strategies[k].name+'-Bot',ergebnis_usd:+S.r.toFixed(2),trades:S.n}})}}
 };
-window.QBX={THREE,scene,cam,controls,M,G,box,cyl,canvasPlane,QX,bloom,goal:(t,z)=>{camGoal={t,z}},hooks:[]};import('./firma3d.js').catch(e=>console.error('Etage 2',e));
+window.QBX={THREE,scene,cam,controls,M,G,box,cyl,canvasPlane,QX,bloom,goal:(t,z)=>{camGoal={t,z}},hooks:[]};if(QP.has('etage2'))import('./firma3d.js').catch(e=>console.error('Etage 2',e));
 for(const b of $('rstyle').children){b.classList.toggle('on',b.dataset.r===RSTYLE);b.onclick=()=>{const q=new URLSearchParams(location.search);q.set('robot',b.dataset.r);location.search=q.toString()}}
 load().then(d=>{
   D=d;T=LIVE?(D.now||Date.now()):D.start;
